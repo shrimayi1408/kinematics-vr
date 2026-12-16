@@ -1,6 +1,6 @@
 # PhysicsVR — Kinematics Lab
 ### An interactive browser-based VR physics demo for high school students
-Built with A-Frame · No installation required · Works in any browser
+Built with A-Frame · No installation required 
 
 ---
 
@@ -12,7 +12,7 @@ PhysicsVR is a browser-based 3D/VR environment that teaches high school kinemati
 
 ## How to open it
 
-**No installation needed.** Just open `kinematics-vr.html` in Google Chrome.
+**No installation needed.** Just open `index.html` in Google Chrome.
 ---
 
 ## How to use it
@@ -126,7 +126,7 @@ This means the simulation is mathematically exact, not approximated.
 ## Files
 
 ```
-kinematics-vr.html    ← everything, single self-contained file
+index.html   ← everything, single self-contained file
 README.md             ← this file
 ```
 
