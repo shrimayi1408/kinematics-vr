@@ -314,7 +314,7 @@
 </div>
 
 <!-- ── A-FRAME SCENE ── -->
-<a-scene background="color: #0a0e1a" renderer="antialias: true" vr-mode-ui="enabled: true">
+<a-scene vr-sync background="color: #0a0e1a" renderer="antialias: true" vr-mode-ui="enabled: true">
 
   <!-- Sky gradient -->
   <a-sky color="#0d1b2e"></a-sky>
@@ -402,9 +402,28 @@
   <a-entity id="cameraRig" position="-4 3 6">
     <a-camera look-controls wasd-controls fov="75">
       <a-cursor color="#63b3ed" fuse="false"></a-cursor>
-      <a-text id="vrHud" value="Ready" position="-0.85 0.45 -1.5"
-        width="1.4" color="#e2e8f0" align="left"></a-text> <!-- New -->
     </a-camera>
+    <!-- VR-only panels: hidden on desktop, shown when a headset session starts -->
+    <a-entity id="vrPanels" visible="false">
+
+      <a-text id="vrPhase" value="" position="0 3.3 -2.6" width="2.6"
+              align="center" color="#90cdf4"></a-text>
+
+      <a-entity id="vrStats" position="0 2.5 -2.6">
+        <a-plane width="3.1" height="1.3" color="#0a0e1a" opacity="0.92"></a-plane>
+      </a-entity>
+
+      <a-entity id="vrConcept" position="2.2 1.3 -2.6" rotation="0 -20 0">
+        <a-plane width="2.0" height="1.9" color="#0a0e1a" opacity="0.92"></a-plane>
+        <a-text value="KHAN ACADEMY CONCEPT" position="-0.9 0.82 0.01" width="1.8"
+                color="#63b3ed" anchor="left" baseline="top"></a-text>
+        <a-text id="vrConceptText" value="" position="-0.9 0.65 0.01" width="1.8"
+                wrap-count="30" color="#cbd5e0" anchor="left" baseline="top" align="left"></a-text>
+        <a-text id="vrFormula" value="" position="-0.9 -0.45 0.01" width="1.8"
+                wrap-count="30" color="#90cdf4" anchor="left" baseline="top" align="left"></a-text>
+      </a-entity>
+
+    </a-entity>
   </a-entity>
 
   <!-- Ambient + directional light -->
@@ -444,19 +463,72 @@ const velArrow     = document.getElementById('velArrow');
 const platform     = document.getElementById('platform');
 const phaseBadge   = document.getElementById('phase-badge');
 const conceptText  = document.getElementById('concept-text');
-const vrHud = document.getElementById('vrHud'); 
-function updateVRHud() {
-  vrHud.setAttribute('value',
-    `Height   ${S('statHeight').textContent} m\n` +
-    `Distance ${S('statDist').textContent} m\n` +
-    `Speed    ${S('statSpeed').textContent} m/s\n` +
-    `Vy       ${S('statVy').textContent} m/s\n` +
-    `KE       ${S('statKE').textContent} J\n\n` +
-    phaseBadge.textContent);
-}
 
 // HUD stats
 const S = id => document.getElementById(id);
+
+// ── VR PANELS (mirror the HTML HUD into the 3D scene) ──
+const sceneEl      = document.querySelector('a-scene');
+const vrPanels     = document.getElementById('vrPanels');
+const vrStats      = document.getElementById('vrStats');
+const vrConceptText = document.getElementById('vrConceptText');
+const vrFormula    = document.getElementById('vrFormula');
+const vrPhase      = document.getElementById('vrPhase');
+
+// A-Frame's default font lacks subscripts, θ, √, etc., so swap in plain text
+const vrSafe = s => s
+  .replace(/ₓ/g, 'x').replace(/ᵧ/g, 'y').replace(/₀/g, '0')
+  .replace(/θ/g, 'theta').replace(/½/g, '1/2').replace(/√/g, 'sqrt')
+  .replace(/²/g, '^2').replace(/[·]/g, '*').replace(/[−—]/g, '-')
+  .replace(/[📐🚀]/gu, '');
+
+// Build the 9 stat cells (label / value / unit) in a 5 + 4 grid
+const STATS = [
+  ['Height',   'statHeight', 'm'],      ['Distance', 'statDist', 'm'],
+  ['Speed',    'statSpeed',  'm/s'],    ['Vel X',    'statVx',   'm/s'],
+  ['Vel Y',    'statVy',     'm/s'],    ['Momentum', 'statMom',  'kg m/s'],
+  ['KE',       'statKE',     'J'],      ['Air time', 'statTime', 's'],
+  ['Gravity',  'statG',      'm/s^2'],
+];
+const vrStatEls = {};
+STATS.forEach(([label, id, unit], i) => {
+  const x = -1.3 + (i % 5) * 0.65;
+  const y = i < 5 ? 0.32 : -0.32;
+  const make = (value, dy, width, color) => {
+    const t = document.createElement('a-text');
+    t.setAttribute('value', value);
+    t.setAttribute('position', `${x} ${y + dy} 0.01`);
+    t.setAttribute('width', width);
+    t.setAttribute('align', 'center');
+    t.setAttribute('color', color);
+    vrStats.appendChild(t);
+    return t;
+  };
+  make(label.toUpperCase(), 0.2, 1.6, '#718096');
+  vrStatEls[id] = make('0.00', 0, 3.2, '#ffffff');
+  make(unit, -0.17, 1.4, '#718096');
+});
+
+// Only touch an a-text when its string actually changed
+const vrCache = {};
+function setVR(el, key, val) {
+  if (vrCache[key] !== val) { vrCache[key] = val; el.setAttribute('value', val); }
+}
+
+function syncVR() {
+  Object.entries(vrStatEls).forEach(([id, el]) => setVR(el, id, S(id).textContent));
+  setVR(vrConceptText, 'concept', vrSafe(S('concept-text').innerText));
+  setVR(vrFormula,     'formula', vrSafe(S('formula-box').innerText));
+  setVR(vrPhase,       'phase',   vrSafe(phaseBadge.textContent));
+}
+
+// Runs every frame, but only does work during a VR session
+AFRAME.registerComponent('vr-sync', {
+  tick: function () { if (this.el.is('vr-mode')) syncVR(); }
+});
+
+sceneEl.addEventListener('enter-vr', () => { vrPanels.setAttribute('visible', true); syncVR(); });
+sceneEl.addEventListener('exit-vr',  () => vrPanels.setAttribute('visible', false)); 
 
 // ── SLIDERS ──
 function bindSlider(id, valId, suffix, decimals, stateKey) {
@@ -482,7 +554,7 @@ function updateBallStartPosition() {
   platform.setAttribute('position', `0 ${state.h0 / 2} 0`);
   S('statHeight').textContent = state.h0.toFixed(2);
   S('statG').textContent = state.gravity.toFixed(2);
-  updateVRHud(); //add
+  //updateVRHud(); //add
   updateConceptText('idle');
 }
 
@@ -554,7 +626,7 @@ function step(timestamp) {
   S('statKE').textContent     = ke.toFixed(2);
   S('statTime').textContent   = t.toFixed(2);
   S('statG').textContent      = g.toFixed(2);
-  updateVRHud();
+  //updateVRHud();
 
   // Update concept based on phase
   if (vyNow > 0.1) updateConceptText('ascending');
@@ -591,7 +663,7 @@ function land(x, dist, t) {
   updateConceptText('landed', dist, t);
   S('statHeight').textContent = '0.00';
   S('statVy').textContent = '0.00';
-  updateVRHud();  //new
+  //updateVRHud();  //new
 }
 
 // ── RESET ──
@@ -614,7 +686,7 @@ function resetHUD() {
     S(id).textContent = '0.00';
   });
   S('statG').textContent = state.gravity.toFixed(2);
-  updateVRHud();  //new
+  //updateVRHud();  //new
 }
 
 // ── TRAIL ──
