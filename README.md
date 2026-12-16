@@ -123,14 +123,6 @@ This means the simulation is mathematically exact, not approximated.
 
 ---
 
-## Project context
-
-This prototype is part of a larger research project exploring whether immersive VR environments improve comprehension and retention of physics concepts for high school students, compared to traditional instruction. It is being developed at Santa Clara University in connection with the AI Kitchen initiative.
-
-The browser-based version (this file) is the proof-of-concept. A Unity/Meta Quest version for full VR headset deployment is in parallel development.
-
----
-
 ## Files
 
 ```
